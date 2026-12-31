@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
 
     const prompt =
-      "Identify this plant and provide its name, scientific name, family, brief description, where it's native to, sunlight needs, watering needs, and soil type.";
+      "Identify this plant and provide its name, scientific name, family, brief description, where it's native to, sunlight needs, watering needs, and soil type. Reply in plain text only, without Markdown formatting. Use these exact labels: Name:, Scientific Name:, Family:, Description:, Native to:, Sunlight needs:, Watering needs:, Soil type:.";
 
     console.log("Generating content...");
     const result = await model.generateContent(
@@ -34,8 +34,7 @@ export async function POST(request: NextRequest) {
           },
         },
       ],
-      {
-      },
+      {},
     );
 
     const response = await result.response;
@@ -56,8 +55,8 @@ export async function POST(request: NextRequest) {
         extractInfo(text, "Description:") || "No description available.",
       nativeTo: extractInfo(text, "Native to:")
         .split(",")
-        .filter(Boolean)
-        .map((region: string) => region.trim()),
+        .map((region: string) => stripMarkdown(region))
+        .filter(Boolean),
       sunlight: extractInfo(text, "Sunlight needs:") || undefined,
       watering: extractInfo(text, "Watering needs:") || undefined,
       soil: extractInfo(text, "Soil type:") || undefined,
@@ -79,9 +78,18 @@ export async function POST(request: NextRequest) {
   }
 }
 
-function extractInfo(text: string, key: string): string {
-  const regex = new RegExp(`${key}\\s*(.+)`);
-  const match = text.match(regex);
-  return match ? match[1].trim() : "";
+function stripMarkdown(value: string): string {
+  return value
+    .replace(/\*\*/g, "")
+    .replace(/__/g, "")
+    .replace(/`/g, "")
+    .replace(/^\s*[-*]\s+/, "")
+    .trim();
 }
 
+function extractInfo(text: string, key: string): string {
+  const cleanedText = stripMarkdown(text.replace(/\*\*/g, "").replace(/__/g, ""));
+  const regex = new RegExp(`${key}\\s*(.+)`, "i");
+  const match = cleanedText.match(regex);
+  return match ? stripMarkdown(match[1]) : "";
+}
