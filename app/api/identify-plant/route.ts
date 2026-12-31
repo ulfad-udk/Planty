@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
   try {
     console.log("Initializing Google Generative AI model...");
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
 
     const prompt =
       "Identify this plant and provide its name, scientific name, family, brief description, where it's native to, sunlight needs, watering needs, and soil type.";
