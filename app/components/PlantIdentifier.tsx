@@ -20,6 +20,13 @@ interface ErrorResponse {
   stack?: string;
 }
 
+const cleanText = (value?: string | null) =>
+  (value ?? '')
+    .replace(/\*\*/g, '')
+    .replace(/__/g, '')
+    .replace(/`/g, '')
+    .trim()
+
 export default function PlantIdentifier() {
   const [image, setImage] = useState<string | null>(null)
   const [plantInfo, setPlantInfo] = useState<PlantInfo | null>(null)
@@ -48,8 +55,9 @@ export default function PlantIdentifier() {
     } catch (error) {
       console.error('Error identifying plant:', error)
       setError(error as ErrorResponse)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -66,8 +74,7 @@ export default function PlantIdentifier() {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
         videoRef.current.srcObject = stream
       } catch (err) {
-        console.error("Error accessing camera:", err)
-        setError({ error: "Failed to access camera" })
+        console.error('Error accessing camera:', err)
       }
     }
   }
@@ -80,127 +87,109 @@ export default function PlantIdentifier() {
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0)
       canvas.toBlob((blob) => {
         if (blob) {
-          handleImageCapture(new File([blob], "captured_image.jpg", { type: "image/jpeg" }))
+          const file = new File([blob], 'captured-image.jpg', { type: 'image/jpeg' })
+          handleImageCapture(file)
         }
       }, 'image/jpeg')
-      setShowCamera(false)
       const stream = videoRef.current.srcObject as MediaStream
-      stream.getTracks().forEach(track => track.stop())
+      stream.getTracks().forEach((track) => track.stop())
+      setShowCamera(false)
     }
   }
 
+  const details = plantInfo
+    ? [
+        { label: 'Scientific Name', value: cleanText(plantInfo.scientificName) },
+        { label: 'Family', value: cleanText(plantInfo.family) },
+        {
+          label: 'Native To',
+          value: (Array.isArray(plantInfo.nativeTo) ? plantInfo.nativeTo : [])
+            .map((place) => cleanText(place))
+            .filter(Boolean)
+            .join(', '),
+        },
+        { label: 'Sunlight Needs', value: cleanText(plantInfo.sunlight) },
+        { label: 'Watering Needs', value: cleanText(plantInfo.watering) },
+        { label: 'Soil Type', value: cleanText(plantInfo.soil) },
+      ].filter((item) => item.value)
+    : []
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6">
-      <h1 className="text-2xl md:text-3xl font-bold text-center text-green-700 mb-4">Plant Identifier</h1>
-      <p className="text-center text-gray-600 mb-6 text-sm md:text-base">Upload an image or take a photo of a plant to identify it and learn more about its characteristics.</p>
-      
-      <div className="mb-6 flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
+    <div className="mx-auto w-full max-w-4xl text-green-950">
+      <h2 className="mb-3 text-center text-2xl font-bold text-green-900 sm:text-3xl">Plant Identifier</h2>
+      <p className="mx-auto mb-6 max-w-2xl text-center text-base leading-relaxed text-gray-800">
+        Upload an image or take a photo of a plant to identify it and learn more about its characteristics.
+      </p>
+
+      <div className="mx-auto mb-6 flex w-full max-w-xl flex-col gap-3 sm:flex-row">
         <button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded text-sm md:text-base"
+          className="min-h-[48px] w-full flex-1 rounded-xl bg-green-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-900 focus:ring-offset-2"
         >
           Upload Image
         </button>
         <button
+          type="button"
           onClick={startCamera}
-          className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded text-sm md:text-base"
+          className="min-h-[48px] w-full flex-1 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-900 focus:ring-offset-2"
         >
           Take Photo
         </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleImageUpload}
-          className="hidden"
-        />
+        <input type="file" accept="image/*" onChange={handleImageUpload} ref={fileInputRef} className="hidden" />
       </div>
 
       {showCamera && (
-        <div className="mb-6">
-          <video ref={videoRef} autoPlay playsInline className="w-full max-w-lg mx-auto rounded-lg" />
+        <div className="mb-6 w-full">
+          <video ref={videoRef} autoPlay playsInline className="mx-auto w-full max-w-lg rounded-2xl bg-black shadow-lg" />
           <button
+            type="button"
             onClick={captureImage}
-            className="mt-4 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded block mx-auto text-sm md:text-base"
+            className="mx-auto mt-4 block min-h-[48px] w-full max-w-xs rounded-xl bg-red-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-900 focus:ring-offset-2"
           >
             Capture
           </button>
         </div>
       )}
 
-      {loading && <p className="text-center text-green-600 text-sm md:text-base">Identifying plant...</p>}
-      
+      {loading && <p className="text-center font-medium text-green-900">Identifying plant...</p>}
+
       {error && (
-        <div className="text-center text-red-500 mb-6 text-sm md:text-base">
-          <p>{error.error}</p>
-          {error.details && <p>Details: {error.details}</p>}
+        <div className="mb-6 w-full break-words rounded-2xl bg-red-50 p-4 text-red-900 ring-1 ring-red-200">
+          <p>{cleanText(error.error)}</p>
+          {error.details && <p>Details: {cleanText(error.details)}</p>}
           {error.stack && (
             <details>
               <summary>Error Stack</summary>
-              <pre className="text-xs overflow-x-auto">{error.stack}</pre>
+              <pre className="whitespace-pre-wrap break-words text-xs">{error.stack}</pre>
             </details>
           )}
         </div>
       )}
 
       {image && !showCamera && (
-        <div className="mb-6">
-          <h2 className="text-lg md:text-xl font-semibold mb-3">Captured Image</h2>
-          <div className="relative w-full h-48 md:h-64 rounded-lg overflow-hidden">
-            <Image src={image} alt="Captured plant" layout="fill" objectFit="cover" className="rounded-lg" />
+        <div className="mb-6 w-full">
+          <h3 className="mb-3 text-lg font-semibold text-green-900 sm:text-xl">Captured Image</h3>
+          <div className="relative h-56 w-full overflow-hidden rounded-2xl shadow-lg ring-1 ring-green-900/10 sm:h-72">
+            <Image src={image} alt="Captured plant" layout="fill" objectFit="cover" className="rounded-2xl" />
           </div>
         </div>
       )}
 
       {plantInfo && (
-        <div className="bg-white rounded-lg shadow-lg p-4 md:p-6">
-          <h2 className="text-xl md:text-2xl font-bold mb-3 text-green-700">{plantInfo.name}</h2>
-          <p className="text-gray-600 mb-4 text-sm md:text-base">{plantInfo.description}</p>
-          
-          <h3 className="text-lg md:text-xl font-semibold mb-3">Plant Information</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm md:text-base">
-              <thead>
-                <tr>
-                  <th className="py-2 px-3 bg-green-100 font-semibold text-green-700 border-b">Characteristic</th>
-                  <th className="py-2 px-3 bg-green-100 font-semibold text-green-700 border-b">Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="py-2 px-3 border-b">Scientific Name</td>
-                  <td className="py-2 px-3 border-b">{plantInfo.scientificName}</td>
-                </tr>
-                <tr>
-                  <td className="py-2 px-3 border-b">Family</td>
-                  <td className="py-2 px-3 border-b">{plantInfo.family}</td>
-                </tr>
-                <tr>
-                  <td className="py-2 px-3 border-b">Native To</td>
-                  <td className="py-2 px-3 border-b">{plantInfo.nativeTo.join(', ')}</td>
-                </tr>
-                {plantInfo.sunlight && (
-                  <tr>
-                    <td className="py-2 px-3 border-b">Sunlight Needs</td>
-                    <td className="py-2 px-3 border-b">{plantInfo.sunlight}</td>
-                  </tr>
-                )}
-                {plantInfo.watering && (
-                  <tr>
-                    <td className="py-2 px-3 border-b">Watering Needs</td>
-                    <td className="py-2 px-3 border-b">{plantInfo.watering}</td>
-                  </tr>
-                )}
-                {plantInfo.soil && (
-                  <tr>
-                    <td className="py-2 px-3 border-b">Soil Type</td>
-                    <td className="py-2 px-3 border-b">{plantInfo.soil}</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <section className="w-full rounded-2xl bg-white p-4 text-gray-900 shadow-lg ring-1 ring-green-900/10 sm:p-6">
+          <h3 className="mb-3 break-words text-2xl font-bold text-green-900">{cleanText(plantInfo.name)}</h3>
+          <p className="mb-5 leading-relaxed text-gray-800">{cleanText(plantInfo.description)}</p>
+          <h4 className="mb-3 text-lg font-semibold text-green-900 sm:text-xl">Plant Information</h4>
+          <dl className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+            {details.map((item) => (
+              <div key={item.label} className="rounded-xl bg-green-50 p-3 ring-1 ring-green-900/10">
+                <dt className="text-sm font-semibold text-green-900">{item.label}</dt>
+                <dd className="mt-1 break-words text-gray-900">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
     </div>
   )
