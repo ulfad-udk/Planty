@@ -33,8 +33,7 @@ export default function PlantIdentifier() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ErrorResponse | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [showCamera, setShowCamera] = useState(false)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
 
   const handleImageCapture = async (file: File) => {
     setImage(URL.createObjectURL(file))
@@ -65,48 +64,17 @@ export default function PlantIdentifier() {
     if (file) {
       handleImageCapture(file)
     }
+    e.target.value = ''
   }
-
-  const startCamera = async () => {
-    setShowCamera(true)
-    if (videoRef.current) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        videoRef.current.srcObject = stream
-      } catch (err) {
-        console.error('Error accessing camera:', err)
-      }
-    }
-  }
-
-  const captureImage = () => {
-    if (videoRef.current) {
-      const canvas = document.createElement('canvas')
-      canvas.width = videoRef.current.videoWidth
-      canvas.height = videoRef.current.videoHeight
-      canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0)
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const file = new File([blob], 'captured-image.jpg', { type: 'image/jpeg' })
-          handleImageCapture(file)
-        }
-      }, 'image/jpeg')
-      const stream = videoRef.current.srcObject as MediaStream
-      stream.getTracks().forEach((track) => track.stop())
-      setShowCamera(false)
-    }
-  }
-
-  const details = plantInfo
+     const details = plantInfo
     ? [
         { label: 'Scientific Name', value: cleanText(plantInfo.scientificName) },
         { label: 'Family', value: cleanText(plantInfo.family) },
         {
           label: 'Native To',
-          value: (Array.isArray(plantInfo.nativeTo) ? plantInfo.nativeTo : [])
-            .map((place) => cleanText(place))
-            .filter(Boolean)
-            .join(', '),
+          value: Array.isArray(plantInfo.nativeTo)
+            ? plantInfo.nativeTo.map((place) => cleanText(place)).filter(Boolean).join(', ')
+            : cleanText(plantInfo.nativeTo as unknown as string),
         },
         { label: 'Sunlight Needs', value: cleanText(plantInfo.sunlight) },
         { label: 'Watering Needs', value: cleanText(plantInfo.watering) },
@@ -131,26 +99,13 @@ export default function PlantIdentifier() {
         </button>
         <button
           type="button"
-          onClick={startCamera}
+          onClick={() => cameraInputRef.current?.click()}
           className="min-h-[48px] w-full flex-1 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-900 focus:ring-offset-2"
         >
           Take Photo
         </button>
-        <input type="file" accept="image/*" onChange={handleImageUpload} ref={fileInputRef} className="hidden" />
+        <input type="file" accept="image/*" onChange={handleImageUpload} ref={fileInputRef} className="hidden" />         <input type="file" accept="image/*" capture="environment" onChange={handleImageUpload} ref={cameraInputRef} className="hidden" />
       </div>
-
-      {showCamera && (
-        <div className="mb-6 w-full">
-          <video ref={videoRef} autoPlay playsInline className="mx-auto w-full max-w-lg rounded-2xl bg-black shadow-lg" />
-          <button
-            type="button"
-            onClick={captureImage}
-            className="mx-auto mt-4 block min-h-[48px] w-full max-w-xs rounded-xl bg-red-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-900 focus:ring-offset-2"
-          >
-            Capture
-          </button>
-        </div>
-      )}
 
       {loading && <p className="text-center font-medium text-green-900">Identifying plant...</p>}
 
@@ -167,7 +122,7 @@ export default function PlantIdentifier() {
         </div>
       )}
 
-      {image && !showCamera && (
+      {image && (
         <div className="mb-6 w-full">
           <h3 className="mb-3 text-lg font-semibold text-green-900 sm:text-xl">Captured Image</h3>
           <div className="relative h-56 w-full overflow-hidden rounded-2xl shadow-lg ring-1 ring-green-900/10 sm:h-72">
