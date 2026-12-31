@@ -5,7 +5,7 @@ import {
   HarmBlockThreshold,*/
 } from "@google/generative-ai";
 
-const genAI = new GoogleGenerativeAI("AQ.Ab8RN6Lu75YYZ_If3Jvdw4ysOxkvpWcHHkk9dh5Vua6YxRomcQ");
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
   try {
     console.log("Initializing Google Generative AI model...");
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt =
       "Identify this plant and provide its name, scientific name, family, brief description, where it's native to, sunlight needs, watering needs, and soil type.";
@@ -84,3 +84,4 @@ function extractInfo(text: string, key: string): string {
   const match = text.match(regex);
   return match ? match[1].trim() : "";
 }
+
